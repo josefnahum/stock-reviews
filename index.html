@@ -68,7 +68,7 @@ footer{max-width:1100px;margin:auto;padding:10px 16px 28px;color:#6b7785;font-si
 </style></head><body>
 <header><div class="hin">
 <h1>סקירות מניות מערוצי יוטיוב</h1>
-<p class="upd">עודכן לאחרונה: 19/12/2026 15:57</p>
+<p class="upd">עודכן לאחרונה: 19/12/2026 18:29</p>
 <input id="q" type="search" autocomplete="off" placeholder="חיפוש בכל הערוצים: סימול (GOOGL), טקסט, כותרת או הערות" aria-label="חיפוש">
 <nav aria-label="ערוצים"><button class="tab" data-tab="all">אחרונים <i id="rcn"></i></button><button class="tab" data-tab="everything">הכל <i>203</i></button><button class="tab" data-tab="MarketMakersIL"><span dir="ltr">Market Makers IL</span> <i>78</i></button><button class="tab" data-tab="Micha.Stocks"><span dir="ltr">Micha Stocks</span> <i>79</i></button><button class="tab" data-tab="cyclestrading"><span dir="ltr">Cycles Trading</span> <i>21</i></button><button class="tab" data-tab="GarethSolowayProTrader"><span dir="ltr">Gareth Soloway</span> <i>20</i></button><button class="tab" data-tab="GarethMembers"><span dir="ltr">Gareth MEMBERS</span> <i>5</i></button></nav>
 </div></header>
@@ -80,18 +80,47 @@ footer{max-width:1100px;margin:auto;padding:10px 16px 28px;color:#6b7785;font-si
 <div class="add"><div class="addf"><input id="cu" type="url" inputmode="url" placeholder="הוספת ערוץ: הדבק קישור יוטיוב" aria-label="קישור לערוץ יוטיוב"><button id="addb" type="button">הוסף ערוץ</button></div>
 <p id="addm"></p>
 <p>ערוצים במעקב: <a href="https://www.youtube.com/@MarketMakersIL" target="_blank" rel="noopener" dir="ltr">Market Makers IL</a> · <a href="https://www.youtube.com/@Micha.Stocks" target="_blank" rel="noopener" dir="ltr">Micha Stocks</a> · <a href="https://www.youtube.com/@cyclestrading" target="_blank" rel="noopener" dir="ltr">Cycles Trading</a> · <a href="https://www.youtube.com/@GarethSolowayProTrader" target="_blank" rel="noopener" dir="ltr">Gareth Soloway</a> · <a href="https://www.youtube.com/@GarethSolowayProTrader" target="_blank" rel="noopener" dir="ltr">Gareth MEMBERS</a></p></div>
-<footer>עודכן לאחרונה: 19/12/2026 15:57 · סיכום אוטומטי של סרטונים, אינו ייעוץ השקעות</footer>
+<footer>עודכן לאחרונה: 19/12/2026 18:29 · סיכום אוטומטי של סרטונים, אינו ייעוץ השקעות</footer>
 <script>
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const norm=s=>s.toLowerCase().replace(/[\u0591-\u05C7]/g,'');
 const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const reEsc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 let tab=localStorage.getItem('tab')||'all';
-$$('.hl').forEach(el=>el.dataset.o=el.textContent);
-function hl(el,re){const o=el.dataset.o;el.innerHTML=re?esc(o.replace(re,'\u0001$1\u0002')).replace(/\u0001/g,'<mark>').replace(/\u0002/g,'</mark>'):esc(o)}
+$$('.hl').forEach(el=>{el.dataset.o=el.textContent;el.dataset.h=el.innerHTML});
+// ASCII/Latin tokens: ASCII word boundaries (Hebrew prefixes like ב־BAC still match, no hits inside buyback/back). Hebrew tokens: substring.
+const isAsc=t=>/[a-z0-9]/i.test(t);
+const tokSrc=t=>isAsc(t)?'(?<![A-Za-z0-9])'+reEsc(t)+'(?![A-Za-z0-9])':reEsc(t);
+const tokHit=(text,t)=>isAsc(t)?new RegExp(tokSrc(t),'i').test(text):text.includes(t);
+const allHit=(text,tokens)=>tokens.every(t=>tokHit(text,t));
+// highlight text nodes only, so links (ticker <a>, titles) stay intact; restore from saved original HTML
+function hl(el,re){
+  el.innerHTML=el.dataset.h;
+  if(!re)return;
+  const w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT),nodes=[];
+  while(w.nextNode())nodes.push(w.currentNode);
+  nodes.forEach(node=>{
+    const s=node.nodeValue;re.lastIndex=0;let m,last=0,frag=null;
+    while((m=re.exec(s))){
+      if(!m[0]){re.lastIndex++;continue}
+      frag=frag||document.createDocumentFragment();
+      if(m.index>last)frag.appendChild(document.createTextNode(s.slice(last,m.index)));
+      const mk=document.createElement('mark');mk.textContent=m[0];frag.appendChild(mk);
+      last=m.index+m[0].length;
+    }
+    if(frag){if(last<s.length)frag.appendChild(document.createTextNode(s.slice(last)));node.parentNode.replaceChild(frag,node)}
+  });
+}
+// search: one flat list of matching videos from all channels, newest first (the #recent copies are already date-sorted and show the channel name)
+let sres=null;
+function flatSearch(on){
+  if(on&&!sres){sres=document.createElement('section');sres.id='sres';const rc=$('#recent');[...rc.querySelectorAll(':scope > .v')].forEach(v=>sres.appendChild(v));rc.after(sres)}
+  else if(!on&&sres){const rc=$('#recent'),anchor=rc.querySelector('#rcnone');[...sres.children].forEach(v=>rc.insertBefore(v,anchor));sres.remove();sres=null}
+}
 function apply(){
   const tokens=norm($('#q').value.trim()).split(/\s+/).filter(Boolean),searching=tokens.length>0;
-  const re=searching?new RegExp('('+tokens.map(reEsc).join('|')+')','gi'):null;
+  const re=searching?new RegExp('('+tokens.map(tokSrc).join('|')+')','gi'):null;
+  flatSearch(searching);
   const view=searching?'all':tab;
   const isRecent=!searching&&tab==='all',isEvery=!searching&&tab==='everything';
   const cut=new Date();cut.setHours(0,0,0,0);cut.setDate(cut.getDate()-2);
@@ -99,30 +128,45 @@ function apply(){
   let rn=0;$$('#recent .v').forEach(v=>{const ok=v.dataset.date>=cutS;v.hidden=isEvery?false:!ok;if(ok)rn++});
   const c4=new Date();c4.setHours(0,0,0,0);c4.setDate(c4.getDate()-120);const c4s=c4.getFullYear()+'-'+String(c4.getMonth()+1).padStart(2,'0')+'-'+String(c4.getDate()).padStart(2,'0');
   let pn=0;$$('#pend .pi').forEach(p=>{const ok=p.dataset.date>=c4s;p.hidden=!ok;if(ok)pn++});$('#pend').hidden=!(isEvery&&pn>0);
-  $('#rcn').textContent=rn;$('#rcnone').hidden=isEvery||rn>0;$('#recent').hidden=!(isRecent||isEvery);$('#rh').textContent=isEvery?'כל הסקירות לפי תאריך':'סקירות מה-48 השעות האחרונות';
+  $('#rcn').textContent=rn;$('#rcnone').hidden=isEvery||rn>0;$('#recent').hidden=searching||!(isRecent||isEvery);$('#rh').textContent=isEvery?'כל הסקירות לפי תאריך':'סקירות מה-48 השעות האחרונות';
   $$('.tab').forEach(b=>b.classList.toggle('on',!searching&&b.dataset.tab===view));
   let shownT=0,shownR=0;
-  $$('.ch').forEach(ch=>{
+  if(searching){
+    $$('.ch').forEach(ch=>ch.hidden=true);
+    sres.querySelectorAll('.v').forEach(v=>{
+      const ct0=v.querySelector('.vh .ctag');
+      const meta=norm(ct0?ct0.textContent:'')+' '+norm([...v.querySelectorAll(':scope > .vh .hl,:scope > .orig,:scope > .st .hl,:scope > .notes,:scope > .sum .hl,:scope > .cnote')].map(x=>x.dataset.o).join(' '));
+      const cards=[...v.querySelectorAll('.t')];
+      const ctext=cards.map(tc=>norm([...tc.querySelectorAll('.hl')].map(x=>x.dataset.o).join(' ')));
+      const vis=allHit(meta+' '+ctext.join(' '),tokens);
+      const hit=ctext.map(c=>allHit(c,tokens)),anyCard=hit.some(Boolean);
+      let n=0;
+      cards.forEach((tc,i)=>{const ok=vis&&(anyCard?hit[i]:true);tc.hidden=!ok;if(ok)n++});
+      v.hidden=!vis;
+      v.querySelectorAll('.hl').forEach(el=>hl(el,vis?re:null));
+      if(vis){shownR++;shownT+=n}
+    });
+  } else $$('.ch').forEach(ch=>{
     const chName=norm(ch.querySelector('.cn').textContent);let cr=0,ct=0;
     ch.querySelectorAll('.v').forEach(v=>{
       const meta=chName+' '+norm([...v.querySelectorAll(':scope > .vh .hl,:scope > .orig,:scope > .st .hl,:scope > .notes,:scope > .sum .hl,:scope > .cnote')].map(x=>x.dataset.o).join(' '));
       const cards=[...v.querySelectorAll('.t')];
       const ctext=cards.map(tc=>norm([...tc.querySelectorAll('.hl')].map(x=>x.dataset.o).join(' ')));
       const all=meta+' '+ctext.join(' ');
-      const vis=!searching||tokens.every(t=>all.includes(t));
-      const metaAll=!searching||tokens.every(t=>meta.includes(t));
+      const vis=true;
       let n=0;
-      cards.forEach((tc,i)=>{const ok=!searching||metaAll||tokens.some(t=>ctext[i].includes(t));tc.hidden=!ok;if(ok)n++});
+      cards.forEach((tc,i)=>{tc.hidden=false;n++});
       v.hidden=!vis;
       v.querySelectorAll('.hl').forEach(el=>hl(el,vis?re:null));
       if(vis){cr++;ct+=n}
     });
     const total=ch.querySelectorAll('.v').length;
-    const show=(searching||ch.dataset.ch===view)&&(searching?cr>0:true);
+    const show=ch.dataset.ch===view;
     ch.hidden=!show;
-    ch.querySelector('.cnt').textContent=searching?`${ct} מניות ב-${cr} סרטונים`:'';
+    ch.querySelector('.cnt').textContent='';
     if(show){shownT+=ct;shownR+=cr}
   });
+  if(!searching)$$('#recent .v').forEach(v=>{v.querySelectorAll('.t').forEach(tc=>tc.hidden=false);v.querySelectorAll('.hl').forEach(el=>{if(el.innerHTML!==el.dataset.h)el.innerHTML=el.dataset.h})});
   $('#none').hidden=!(searching&&shownR===0);
   $('#info').hidden=!searching;
   $('#info').textContent=searching?`חיפוש בכל הערוצים: ${shownT} מניות ב-${shownR} סרטונים`:'';
